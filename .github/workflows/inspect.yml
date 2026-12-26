@@ -1,0 +1,30 @@
+name: Verify AWS organization
+on: workflow_dispatch
+permissions: {}
+jobs:
+  inspect:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      id-token: write
+    steps:
+      - uses: aws-actions/configure-aws-credentials@61815dcd50bd041e203e49132bacad1fd04d2708
+        with:
+          aws-region: us-east-1
+          role-to-assume: arn:aws:iam::${{ secrets.MANAGEMENT_ACCOUNT }}:role/OpenProjectXFoundationInspect
+          role-session-name: inspect-${{ github.run_id }}
+          role-duration-seconds: 900
+          allowed-account-ids: ${{ secrets.MANAGEMENT_ACCOUNT }}
+          mask-aws-account-id: true
+      - name: Check account, organization and workload OU
+        env:
+          ACCOUNT: ${{ secrets.MANAGEMENT_ACCOUNT }}
+          ORG: ${{ secrets.ORGANIZATION_ID }}
+          OU: ${{ secrets.WORKLOAD_OU }}
+        run: |
+          set -euo pipefail
+          test "$(aws sts get-caller-identity --query Account --output text)" = "$ACCOUNT"
+          aws organizations describe-organization | jq -e --arg org "$ORG" --arg id "$ACCOUNT" '.Organization | .Id == $org and .MasterAccountId == $id and .FeatureSet == "ALL"' >/dev/null
+          test "$(aws organizations describe-organizational-unit --organizational-unit-id "$OU" --query OrganizationalUnit.Name --output text)" = OpenProjectX
+          echo 'Verified the management account, organization and OpenProjectX OU.'

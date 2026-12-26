@@ -1,0 +1,8 @@
+{
+  "management": "AWS Admin",
+  "workloads": [
+    {"name":"opx-dev", "environment":"dev", "ou":"OpenProjectX"},
+    {"name":"opx-uat", "environment":"uat", "ou":"OpenProjectX"},
+    {"name":"opx-prod", "environment":"prod", "ou":"OpenProjectX"}
+  ]
+}
