@@ -1,0 +1,100 @@
+terraform {
+  required_version = ">= 1.13.0, < 2.0.0"
+  required_providers {
+    aws = { source = "hashicorp/aws", version = "6.75.0" }
+  }
+}
+
+variable "account_id" {
+  type = string
+  validation {
+    condition     = can(regex("^[0-9]{12}$", var.account_id))
+    error_message = "Set TF_VAR_account_id to the expected AWS account."
+  }
+}
+variable "bucket" {
+  type = string
+}
+
+provider "aws" {
+  region              = "us-east-1"
+  allowed_account_ids = [var.account_id]
+}
+
+resource "aws_s3_bucket" "state" {
+  bucket        = var.bucket
+  force_destroy = false
+  tags = {
+    Application        = "aws-foundation"
+    Environment        = "management"
+    ManagedBy          = "opentofu"
+    DataClassification = "restricted"
+    CostCenter         = "platform"
+    Organization       = "OpenProjectX"
+    Owner              = "platform"
+  }
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+
+resource "aws_s3_bucket_public_access_block" "state" {
+  bucket                  = aws_s3_bucket.state.id
+  block_public_acls       = true
+  block_public_policy     = true
+  ignore_public_acls      = true
+  restrict_public_buckets = true
+}
+
+resource "aws_s3_bucket_versioning" "state" {
+  bucket = aws_s3_bucket.state.id
+  versioning_configuration {
+    status = "Enabled"
+  }
+}
+
+resource "aws_s3_bucket_server_side_encryption_configuration" "state" {
+  bucket = aws_s3_bucket.state.id
+  rule {
+    apply_server_side_encryption_by_default {
+      sse_algorithm = "AES256"
+    }
+  }
+}
+
+resource "aws_s3_bucket_lifecycle_configuration" "state" {
+  bucket     = aws_s3_bucket.state.id
+  depends_on = [aws_s3_bucket_versioning.state]
+  rule {
+    id     = "retire-old-versions"
+    status = "Enabled"
+    filter {}
+    noncurrent_version_expiration {
+      noncurrent_days = 90
+    }
+    expiration {
+      expired_object_delete_marker = true
+    }
+  }
+}
+
+resource "aws_s3_bucket_policy" "state" {
+  bucket     = aws_s3_bucket.state.id
+  depends_on = [aws_s3_bucket_public_access_block.state]
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Sid       = "RequireTLS"
+      Effect    = "Deny"
+      Principal = "*"
+      Action    = "s3:*"
+      Resource  = ["arn:aws:s3:::${var.bucket}", "arn:aws:s3:::${var.bucket}/*"]
+      Condition = { Bool = { "aws:SecureTransport" = "false" } }
+    }]
+  })
+}
+
+resource "aws_accessanalyzer_analyzer" "external" {
+  analyzer_name = "opx-foundation-external"
+  type          = "ACCOUNT"
+}
