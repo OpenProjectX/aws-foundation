@@ -1,0 +1,33 @@
+name: Verify member
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Bootstrapped environment
+        type: choice
+        options: [dev, uat, prod]
+        required: true
+permissions: {}
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.target }}-plan
+    timeout-minutes: 5
+    permissions:
+      id-token: write
+    steps:
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739
+        with:
+          aws-region: us-east-1
+          role-to-assume: arn:aws:iam::${{ secrets.MEMBER_ACCOUNT }}:role/OpenProjectX-${{ inputs.target }}-plan
+          allowed-account-ids: ${{ secrets.MEMBER_ACCOUNT }}
+          mask-aws-account-id: true
+          role-duration-seconds: 900
+          role-session-name: verify-${{ github.run_id }}
+      - name: Verify member identity
+        env:
+          ACCOUNT: ${{ secrets.MEMBER_ACCOUNT }}
+        run: |
+          set -euo pipefail
+          test "$(aws sts get-caller-identity --query Account --output text)" = "$ACCOUNT"
