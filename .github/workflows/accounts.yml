@@ -1,0 +1,46 @@
+name: Provision AWS accounts
+on:
+  workflow_dispatch:
+    inputs:
+      operation:
+        type: choice
+        description: Create missing accounts or check for drift
+        required: true
+        options: [plan, apply]
+permissions: {}
+concurrency:
+  group: organization-accounts
+  cancel-in-progress: false
+jobs:
+  accounts:
+    if: github.ref == 'refs/heads/main' && github.repository == 'OpenProjectX/aws-foundation'
+    environment: account-factory
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: opentofu/setup-opentofu@9d84900f3238fab8cd84ce47d658d25dd008be2f
+        with:
+          tofu_version: '1.13.13'
+          tofu_wrapper: false
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739
+        with:
+          aws-region: us-east-1
+          role-to-assume: arn:aws:iam::${{ secrets.MANAGEMENT_ACCOUNT }}:role/AccountFactory
+          role-session-name: factory-${{ github.run_id }}
+          role-duration-seconds: 3600
+          allowed-account-ids: ${{ secrets.MANAGEMENT_ACCOUNT }}
+          mask-aws-account-id: true
+      - name: Reconcile the catalog
+        env:
+          BUCKET: ${{ secrets.ACCOUNT_STATE_BUCKET }}
+          TF_VAR_management_account: ${{ secrets.MANAGEMENT_ACCOUNT }}
+          TF_VAR_organization_id: ${{ secrets.ORGANIZATION_ID }}
+          TF_VAR_emails: ${{ secrets.ACCOUNT_EMAILS }}
+          OPERATION: ${{ inputs.operation }}
+        run: accounts/run.sh "$OPERATION"

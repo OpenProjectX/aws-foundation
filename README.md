@@ -1,28 +1,20 @@
-# OpenProjectX AWS foundation
+# AWS organization account provisioning
 
-The catalog records existing workloads. OpenTofu checks naming and environment coverage without adopting or provisioning accounts. Run `make check` with OpenTofu 1.13.13. The CI job receives no AWS credentials.
+The account catalog describes the desired workload accounts under the Workloads OU. The organization and management account already exist. Closed accounts stay outside this state. The account pipeline creates no application resources.
 
-## Live verification
+## Deployment
 
-Run **Verify AWS organization** on main. The job uses a 15-minute AWS OIDC session without checking out code. Configure MANAGEMENT_ACCOUNT, ORGANIZATION_ID and WORKLOAD_OU as repository secrets. The trust and two read permissions live in [aws-identity](https://github.com/OpenProjectX/aws-identity). Never add apply permissions to this role.
+1. Review catalog changes on a pull request. The shared Jenkinsfile Runner job runs `make check` without AWS credentials. Never commit root email addresses or state.
+2. Set the protected account-factory environment secret ACCOUNT_EMAILS to a JSON map from each environment name to a unique monitored address. Confirm recovery mail works before apply.
+3. Dispatch **Provision AWS accounts** on main with plan. Review the catalog diff and expected creation count. Apply builds a fresh plan, checks the allowed operations and applies that exact file. Both operations require environment approval. A single operator can approve their deployment in this environment. Branch review is independent.
+4. Expect one OU and one account per new environment on first apply. The job checks for drift after applying. Public logs contain only counts and status. Never upload state, logs or plans as artifacts.
 
-## Ownership and changes
+## Bootstrap and recovery
 
-| Area | Owner | Rule |
-|---|---|---|
-| Account catalog and organization | Platform | No automatic close or move on catalog changes |
-| IAM and recovery | Security | Independently test emergency sign-in before Keycloak |
-| Workloads | Application team | Separate state and execution role per environment |
-| State backend | Platform | Encryption, versioning, locking and separate access before first apply |
+From a trusted workstation, set TF_VAR_management_account, TF_VAR_organization_id and BUCKET (foundation- followed by 24 random hexadecimal characters). Configure short-lived management credentials. Create a GitHub environment named account-factory with required reviewers and only the main branch allowed. Run `uv run --with 'boto3[crt]' python accounts/bootstrap.py` for validation. Repeat with INSTALL=yes to configure the encrypted versioned bucket, GitHub provider and AccountFactory role. Keep the bucket name in ACCOUNT_STATE_BUCKET in that environment. Set MANAGEMENT_ACCOUNT and ORGANIZATION_ID as repository secrets.
 
-## Decision 001 · Preserve the current hierarchy
+The bootstrap identity controls the role and backend. The deployment role can create accounts and OUs, tag resources, move accounts and write the accounts state. It cannot close accounts, assume member roles or edit IAM. Restrict changes to all main workflows. The plan job also uses this role.
 
-DEV, UAT and PROD share the OpenProjectX OU. Policies aimed at this OU affect all three. Test new controls on an isolated OU before rollout. Keep workloads outside the management account.
+For private troubleshooting use the same variables plus TF_VAR_emails and run `accounts/run.sh plan`. Stop concurrent runs first. After interruption check AWS Organizations creation requests and existing accounts before retrying. Import any successfully created resource missing from state by ID. Never unlock an active run. The S3 key is accounts/terraform.tfstate. Keep bucket versioning and the native lock enabled.
 
-## Decision 002 · Defer live infrastructure
-
-No managed resources, remote backend, or account factory are activated here. Before adoption select the Control Tower home Region, model Config and log delivery costs, choose one owner per resource and review a zero-change import plan. Keep durable audit logging and tested recovery as production prerequisites.
-
-## Change procedure
-
-Use a branch and a reviewed PR. Pin Actions by commit. Review the plan against the expected account, reject replacements by default, and keep plans and state out of public artifacts. Use a separate trusted deployment job only after independent approval is enforceable. Roll back catalog changes by reverting the PR. For compromised federation remove the IAM trust, revoke sessions and inspect CloudTrail.
+Account creation does not configure workforce access, workload deployments, logging or production controls. Establish those separately before hosting workloads.
