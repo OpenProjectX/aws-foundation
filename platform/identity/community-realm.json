@@ -1,0 +1,24 @@
+{
+  "realm": "community",
+  "enabled": true,
+  "displayName": "OpenProjectX",
+  "registrationAllowed": true,
+  "registrationEmailAsUsername": true,
+  "verifyEmail": true,
+  "duplicateEmailsAllowed": false,
+  "editUsernameAllowed": false,
+  "resetPasswordAllowed": true,
+  "bruteForceProtected": true,
+  "sslRequired": "external",
+  "passwordPolicy": "length(12) and notUsername and notEmail",
+  "smtpServer": {
+    "host": "${SMTP_HOST}",
+    "port": "587",
+    "auth": "true",
+    "starttls": "true",
+    "ssl": "false",
+    "user": "${SMTP_USER}",
+    "password": "${SMTP_PASSWORD}",
+    "from": "${SMTP_FROM}"
+  }
+}
