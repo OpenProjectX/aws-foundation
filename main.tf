@@ -10,7 +10,7 @@ locals {
 output "workloads" {
   value = local.workloads
   precondition {
-    condition     = toset(keys(local.workloads)) == toset(["dev", "uat", "prod"]) && alltrue([for env, item in local.workloads : item.name == env && item.ou == "Workloads" && can(regex("^[a-z][a-z0-9-]+$", env))])
-    error_message = "Expected <environment> in the Workloads OU."
+    condition     = toset(keys(local.workloads)) == toset(["dev", "uat", "prod", "infrastructure"]) && alltrue([for env, item in local.workloads : item.name == env && item.ou == (env == "infrastructure" ? "Infrastructure" : "Workloads") && can(regex("^[a-z][a-z0-9-]+$", env))])
+    error_message = "Expected the infrastructure account in Infrastructure and dev, uat and prod in Workloads."
   }
 }
