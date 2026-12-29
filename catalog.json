@@ -1,6 +1,7 @@
 {
   "management": "AWS Admin",
   "workloads": [
+    {"name":"infrastructure", "environment":"infrastructure", "ou":"Infrastructure"},
     {"name":"dev", "environment":"dev", "ou":"Workloads"},
     {"name":"uat", "environment":"uat", "ou":"Workloads"},
     {"name":"prod", "environment":"prod", "ou":"Workloads"}

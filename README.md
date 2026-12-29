@@ -1,13 +1,13 @@
 # AWS organization account provisioning
 
-The account catalog describes the desired workload accounts under the Workloads OU. The organization and management account already exist. Closed accounts stay outside this state. The account pipeline creates no application resources.
+The account catalog describes the infrastructure account under Infrastructure and the application accounts under Workloads. The organization and management account already exist. Closed accounts stay outside this state. The account pipeline creates no application resources.
 
 ## Deployment
 
 1. Review catalog changes on a pull request. The shared Jenkinsfile Runner job runs `make check` without AWS credentials. Never commit root email addresses or state.
 2. Set the protected account-factory environment secret ACCOUNT_EMAILS to a JSON map from each environment name to a unique monitored address. Confirm recovery mail works before apply.
 3. Dispatch **Provision AWS accounts** on main with plan. Review the catalog diff and expected creation count. Apply builds a fresh plan, checks the allowed operations and applies that exact file. Both operations require environment approval. A single operator can approve their deployment in this environment. Branch review is independent.
-4. Expect one OU and one account per new environment on first apply. The job checks for drift after applying. Public logs contain only counts and status. Never upload state, logs or plans as artifacts.
+4. Expect two OUs and one account per new environment on first apply. The job checks for drift after applying. Public logs contain only counts and status. Never upload state, logs or plans as artifacts.
 
 ## Bootstrap and recovery
 

@@ -34,13 +34,14 @@ locals {
 data "aws_organizations_organization" "current" {}
 
 resource "aws_organizations_organizational_unit" "workloads" {
-  name      = "Workloads"
+  for_each  = toset(["Workloads", "Infrastructure"])
+  name      = each.key
   parent_id = one(data.aws_organizations_organization.current.roots).id
   lifecycle {
     prevent_destroy = true
     precondition {
-      condition     = data.aws_organizations_organization.current.id == var.organization_id
-      error_message = "Unexpected organization."
+      condition     = data.aws_organizations_organization.current.id == var.organization_id && toset(keys(local.workloads)) == toset(keys(var.emails)) && toset(keys(local.workloads)) == toset(["dev", "uat", "prod", "infrastructure"])
+      error_message = "Unexpected organization or incomplete account catalog and email mapping."
     }
   }
 }
@@ -49,12 +50,12 @@ resource "aws_organizations_account" "workload" {
   for_each  = local.workloads
   name      = each.value.name
   email     = var.emails[each.key]
-  parent_id = aws_organizations_organizational_unit.workloads.id
+  parent_id = aws_organizations_organizational_unit.workloads[each.value.ou].id
   tags      = { Environment = each.key, ManagedBy = "OpenTofu" }
   lifecycle {
     prevent_destroy = true
     precondition {
-      condition     = each.value.name == each.key && each.value.ou == aws_organizations_organizational_unit.workloads.name
+      condition     = each.value.name == each.key && each.value.ou == (each.key == "infrastructure" ? "Infrastructure" : "Workloads")
       error_message = "Account name or OU does not match the catalog."
     }
   }
