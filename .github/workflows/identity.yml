@@ -1,0 +1,49 @@
+name: Deploy identity pilot
+on:
+  workflow_dispatch:
+    inputs:
+      operation:
+        type: choice
+        description: Plan or install the infrastructure account pilot
+        required: true
+        options: [plan, apply]
+permissions: {}
+concurrency:
+  group: identity-pilot
+  cancel-in-progress: false
+jobs:
+  identity:
+    if: github.ref == 'refs/heads/main' && github.repository == 'OpenProjectX/aws-foundation'
+    environment: identity-pilot
+    runs-on: ubuntu-latest
+    timeout-minutes: 58
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: opentofu/setup-opentofu@9d84900f3238fab8cd84ce47d658d25dd008be2f
+        with:
+          tofu_version: '1.13.13'
+          tofu_wrapper: false
+      - run: python3 -m pip install --disable-pip-version-check boto3==1.45.9
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739
+        with:
+          aws-region: ${{ vars.PLATFORM_REGION }}
+          role-to-assume: arn:aws:iam::${{ secrets.INFRASTRUCTURE_ACCOUNT }}:role/IdentityPilot
+          role-session-name: identity-${{ github.run_id }}
+          role-duration-seconds: 3600
+          allowed-account-ids: ${{ secrets.INFRASTRUCTURE_ACCOUNT }}
+          mask-aws-account-id: true
+      - name: Provision node and configure identity
+        env:
+          PLATFORM_BUCKET: ${{ secrets.PLATFORM_BUCKET }}
+          TF_VAR_management_account: ${{ secrets.MANAGEMENT_ACCOUNT }}
+          TF_VAR_infrastructure_account: ${{ secrets.INFRASTRUCTURE_ACCOUNT }}
+          TF_VAR_instance_profile: ${{ vars.INSTANCE_PROFILE }}
+          TF_VAR_region: ${{ vars.PLATFORM_REGION }}
+          TF_VAR_ami_id: ${{ vars.AMI_ID }}
+          OPERATION: ${{ inputs.operation }}
+        run: platform/run.sh "$OPERATION"

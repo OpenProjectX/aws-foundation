@@ -18,3 +18,5 @@ The bootstrap identity controls the role and backend. The deployment role can cr
 For private troubleshooting use the same variables plus TF_VAR_emails and run `accounts/run.sh plan`. Stop concurrent runs first. After interruption check AWS Organizations creation requests and existing accounts before retrying. Import any successfully created resource missing from state by ID. Never unlock an active run. The S3 key is accounts/terraform.tfstate. Keep bucket versioning and the native lock enabled.
 
 Account creation does not configure workforce access, workload deployments, logging or production controls. Establish those separately before hosting workloads.
+
+The [shared identity pilot](platform/README.md) has its own environment and workflow.
